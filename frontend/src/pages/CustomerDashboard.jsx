@@ -10,8 +10,45 @@ const EMPTY_FORM = {
   receiverPhone: ''
 };
 
+function getCustomerCacheKey() {
+  try {
+    const u = JSON.parse(localStorage.getItem('user') || 'null');
+    return u?.id ? `customer_orders_cache_${u.id}` : 'customer_orders_cache';
+  } catch {
+    return 'customer_orders_cache';
+  }
+}
+
+function readCachedOrders() {
+  try {
+    const raw = localStorage.getItem(getCustomerCacheKey());
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function mergeOrders(cached, fetched) {
+  const map = new Map();
+  cached.forEach((o) => {
+    if (o && o.id) map.set(o.id, o);
+  });
+  fetched.forEach((o) => {
+    if (!o || !o.id) return;
+    const prev = map.get(o.id);
+    if (!prev || new Date(o.statusUpdatedAt || 0) >= new Date(prev.statusUpdatedAt || 0)) {
+      map.set(o.id, o);
+    }
+  });
+  return Array.from(map.values()).sort((a, b) => {
+    const diff = new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+    return diff !== 0 ? diff : String(a.id).localeCompare(String(b.id));
+  });
+}
+
 function CustomerDashboard() {
-  const [orders, setOrders] = useState([]);
+  const [orders, setOrders] = useState(() => readCachedOrders());
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
@@ -21,7 +58,12 @@ function CustomerDashboard() {
   const fetchOrders = async () => {
     try {
       const { data } = await api.get('/orders');
-      setOrders(Array.isArray(data?.orders) ? data.orders : []);
+      const fetched = Array.isArray(data?.orders) ? data.orders : [];
+      const merged = mergeOrders(readCachedOrders(), fetched);
+      try {
+        localStorage.setItem(getCustomerCacheKey(), JSON.stringify(merged));
+      } catch {}
+      setOrders(merged);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load orders');
     }

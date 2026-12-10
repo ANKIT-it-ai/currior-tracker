@@ -2,6 +2,35 @@ import { useEffect, useState } from 'react';
 import api from '../services/api';
 
 const STAGES = ['Placed', 'Picked Up', 'In Transit', 'Out for Delivery', 'Delivered', 'Cancelled'];
+const ADMIN_CACHE_KEY = 'admin_orders_cache';
+
+function readCachedOrders() {
+  try {
+    const raw = localStorage.getItem(ADMIN_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function mergeOrders(cached, fetched) {
+  const map = new Map();
+  cached.forEach((o) => {
+    if (o && o.id) map.set(o.id, o);
+  });
+  fetched.forEach((o) => {
+    if (!o || !o.id) return;
+    const prev = map.get(o.id);
+    if (!prev || new Date(o.statusUpdatedAt || 0) >= new Date(prev.statusUpdatedAt || 0)) {
+      map.set(o.id, o);
+    }
+  });
+  return Array.from(map.values()).sort((a, b) => {
+    const diff = new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+    return diff !== 0 ? diff : String(a.id).localeCompare(String(b.id));
+  });
+}
 
 function computeStats(orderList) {
   const counts = {};
@@ -17,9 +46,9 @@ function computeStats(orderList) {
 }
 
 function AdminDashboard() {
-  const [orders, setOrders] = useState([]);
-  const [stats, setStats] = useState(() => computeStats([]));
-  const [totalOrders, setTotalOrders] = useState(0);
+  const [orders, setOrders] = useState(() => readCachedOrders());
+  const [stats, setStats] = useState(() => computeStats(readCachedOrders()));
+  const [totalOrders, setTotalOrders] = useState(() => readCachedOrders().length);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -28,9 +57,13 @@ function AdminDashboard() {
     try {
       const ordersRes = await api.get('/admin/orders');
       const fetchedOrders = Array.isArray(ordersRes.data?.orders) ? ordersRes.data.orders : [];
-      setOrders(fetchedOrders);
-      setStats(computeStats(fetchedOrders));
-      setTotalOrders(fetchedOrders.length);
+      const merged = mergeOrders(readCachedOrders(), fetchedOrders);
+      try {
+        localStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(merged));
+      } catch {}
+      setOrders(merged);
+      setStats(computeStats(merged));
+      setTotalOrders(merged.length);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load admin data');
     }
