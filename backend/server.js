@@ -18,11 +18,11 @@ app.use(cors());
 app.use(express.json());
 app.use(logger);
 
-const adminReady = seedAdmin();
+const seedReady = seedDemoUsers();
 
-// Ensure default Admin exists before handling serverless requests
+// Ensure default demo accounts exist before handling serverless requests
 app.use(async (req, res, next) => {
-  await adminReady;
+  await seedReady;
   next();
 });
 
@@ -39,28 +39,52 @@ app.get('/', (req, res) => {
 // 3. Error handler (must be last)
 app.use(errorHandler);
 
-// Create default Admin user if not already present
-async function seedAdmin() {
+// Create default demo users if not already present
+async function seedDemoUsers() {
   const data = loadData();
-  const adminEmail = 'admin@courier.com';
-  const existingAdmin = data.users.find((u) => u.email === adminEmail);
-
-  if (!existingAdmin) {
-    const hashedPassword = await bcrypt.hash('admin123', 10);
-    data.users.push({
+  const demoUsers = [
+    {
       id: 'admin-1',
       name: 'Admin User',
-      email: adminEmail,
-      password: hashedPassword,
+      email: 'admin@courier.com',
+      passwordPlain: 'admin123',
       role: 'Admin'
-    });
+    },
+    {
+      id: 'customer-1',
+      name: 'Ankit',
+      email: 'ankit@test.com',
+      passwordPlain: 'ankit@test.com',
+      role: 'Customer'
+    }
+  ];
+
+  let modified = false;
+  for (const demo of demoUsers) {
+    const existing = data.users.find(
+      (u) => u.email.toLowerCase() === demo.email.toLowerCase()
+    );
+    if (!existing) {
+      const hashedPassword = await bcrypt.hash(demo.passwordPlain, 10);
+      data.users.push({
+        id: demo.id,
+        name: demo.name,
+        email: demo.email,
+        password: hashedPassword,
+        role: demo.role
+      });
+      modified = true;
+      console.log(`Default ${demo.role} created -> Email: ${demo.email} | Password: ${demo.passwordPlain}`);
+    }
+  }
+
+  if (modified) {
     saveData(data);
-    console.log('Default Admin created -> Email: admin@courier.com | Password: admin123');
   }
 }
 
 if (require.main === module) {
-  adminReady.then(() => {
+  seedReady.then(() => {
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
     });

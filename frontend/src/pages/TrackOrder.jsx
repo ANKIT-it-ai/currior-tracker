@@ -74,8 +74,8 @@ function TrackOrder() {
           )}
 
           <div className="stages">
-            {(tracking.stages || []).map((stage, idx) => {
-              const currentIdx = tracking.stages.indexOf(tracking.currentStage);
+            {(Array.isArray(tracking.stages) ? tracking.stages : []).map((stage, idx, arr) => {
+              const currentIdx = arr.indexOf(tracking.currentStage);
               const cls =
                 idx < currentIdx
                   ? 'stage-pill done'

@@ -15,9 +15,9 @@ function AdminDashboard() {
         api.get('/admin/orders'),
         api.get('/admin/stats')
       ]);
-      setOrders(ordersRes.data.orders || []);
-      setStats(statsRes.data.stats || {});
-      setTotalOrders(statsRes.data.totalOrders || 0);
+      setOrders(Array.isArray(ordersRes.data?.orders) ? ordersRes.data.orders : []);
+      setStats(statsRes.data?.stats && typeof statsRes.data.stats === 'object' ? statsRes.data.stats : {});
+      setTotalOrders(statsRes.data?.totalOrders || 0);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load admin data');
     }
@@ -70,7 +70,7 @@ function AdminDashboard() {
       ) : (
         orders
           .slice()
-          .reverse()
+          .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
           .map((order) => (
             <div key={order.id} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

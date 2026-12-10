@@ -7,7 +7,7 @@ const createOrder = (req, res) => {
   const now = new Date().toISOString();
 
   const newOrder = {
-    id: Date.now().toString(),
+    id: `${Date.now()}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
     userId: req.user.id,
     customerName: req.user.name,
     pickupAddress,
@@ -65,7 +65,7 @@ const trackOrder = (req, res) => {
     return res.status(403).json({ message: 'Access denied' });
   }
 
-  const delayMinutes = Number(process.env.STAGE_DELAY_MINUTES || 2);
+  const delayMinutes = Number(process.env.STAGE_DELAY_MINUTES || 0);
   const delayMs = delayMinutes * 60 * 1000;
   const elapsed = Date.now() - new Date(order.statusUpdatedAt).getTime();
 

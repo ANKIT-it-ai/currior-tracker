@@ -19,7 +19,7 @@ const register = async (req, res, next) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = {
-      id: Date.now().toString(),
+      id: `${Date.now()}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
       name,
       email: email.toLowerCase(),
       password: hashedPassword,

@@ -37,7 +37,7 @@ function Login({ onLogin }) {
           className="btn-outline"
           onClick={() => {
             setEmail('ankit@test.com');
-            setPassword('123456');
+            setPassword('ankit@test.com');
           }}
         >
           Fill Customer Demo

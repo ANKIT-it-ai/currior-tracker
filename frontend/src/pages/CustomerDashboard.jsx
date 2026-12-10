@@ -21,7 +21,7 @@ function CustomerDashboard() {
   const fetchOrders = async () => {
     try {
       const { data } = await api.get('/orders');
-      setOrders(data.orders || []);
+      setOrders(Array.isArray(data?.orders) ? data.orders : []);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load orders');
     }
@@ -163,7 +163,7 @@ function CustomerDashboard() {
       ) : (
         orders
           .slice()
-          .reverse()
+          .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
           .map((order) => (
             <div key={order.id} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

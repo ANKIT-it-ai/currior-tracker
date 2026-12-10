@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
+const BUNDLED_DB_PATH = path.join(__dirname, 'db.json');
 const DB_PATH = process.env.VERCEL
   ? path.join('/tmp', 'db.json')
-  : path.join(__dirname, 'db.json');
+  : BUNDLED_DB_PATH;
 
 // Delivery stages in exact order
 const STAGES = [
@@ -17,17 +18,43 @@ const STAGES = [
 // Load data from db.json or create a fresh structure
 function loadData() {
   if (!fs.existsSync(DB_PATH)) {
+    if (process.env.VERCEL && fs.existsSync(BUNDLED_DB_PATH)) {
+      const bundled = fs.readFileSync(BUNDLED_DB_PATH, 'utf-8');
+      saveData(JSON.parse(bundled));
+      return JSON.parse(bundled);
+    }
     const initial = { users: [], orders: [] };
-    fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2));
+    saveData(initial);
     return initial;
   }
   const raw = fs.readFileSync(DB_PATH, 'utf-8');
-  return JSON.parse(raw);
+  if (!raw.trim()) {
+    return { users: [], orders: [] };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      orders: Array.isArray(parsed.orders) ? parsed.orders : []
+    };
+  } catch {
+    return { users: [], orders: [] };
+  }
 }
 
-// Save data back to db.json
+// Save data atomically back to db.json so concurrent requests never corrupt/truncate it
 function saveData(data) {
-  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+  const payload = JSON.stringify(data, null, 2);
+  const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, payload);
+    fs.renameSync(tmpPath, DB_PATH);
+  } catch {
+    if (fs.existsSync(tmpPath)) {
+      try { fs.unlinkSync(tmpPath); } catch {}
+    }
+    fs.writeFileSync(DB_PATH, payload);
+  }
 }
 
 module.exports = {
