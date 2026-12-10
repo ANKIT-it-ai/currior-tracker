@@ -1,0 +1,11 @@
+// Global error handler middleware (must be registered last in server.js)
+const errorHandler = (err, req, res, next) => {
+  console.error('Error:', err.message);
+  const statusCode = err.statusCode || 500;
+  res.status(statusCode).json({
+    message: err.message || 'Internal Server Error'
+  });
+};
+
+module.exports = errorHandler;
+
