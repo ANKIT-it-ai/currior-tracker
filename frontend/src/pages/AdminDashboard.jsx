@@ -1,9 +1,24 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
 
+const STAGES = ['Placed', 'Picked Up', 'In Transit', 'Out for Delivery', 'Delivered', 'Cancelled'];
+
+function computeStats(orderList) {
+  const counts = {};
+  STAGES.forEach((s) => {
+    counts[s] = 0;
+  });
+  orderList.forEach((order) => {
+    if (counts[order.status] !== undefined) {
+      counts[order.status] += 1;
+    }
+  });
+  return counts;
+}
+
 function AdminDashboard() {
   const [orders, setOrders] = useState([]);
-  const [stats, setStats] = useState({});
+  const [stats, setStats] = useState(() => computeStats([]));
   const [totalOrders, setTotalOrders] = useState(0);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -11,13 +26,11 @@ function AdminDashboard() {
   const loadData = async () => {
     setError('');
     try {
-      const [ordersRes, statsRes] = await Promise.all([
-        api.get('/admin/orders'),
-        api.get('/admin/stats')
-      ]);
-      setOrders(Array.isArray(ordersRes.data?.orders) ? ordersRes.data.orders : []);
-      setStats(statsRes.data?.stats && typeof statsRes.data.stats === 'object' ? statsRes.data.stats : {});
-      setTotalOrders(statsRes.data?.totalOrders || 0);
+      const ordersRes = await api.get('/admin/orders');
+      const fetchedOrders = Array.isArray(ordersRes.data?.orders) ? ordersRes.data.orders : [];
+      setOrders(fetchedOrders);
+      setStats(computeStats(fetchedOrders));
+      setTotalOrders(fetchedOrders.length);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load admin data');
     }
