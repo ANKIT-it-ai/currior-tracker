@@ -1,8 +1,10 @@
 import axios from 'axios';
 
-// Axios instance pointing to the Express backend
+// Axios instance pointing to the Express backend (same-origin /api on Vercel, localhost:5000 locally)
 const api = axios.create({
-  baseURL: 'http://localhost:5000/api'
+  baseURL:
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 });
 
 // Automatically attach JWT token from localStorage to every request

@@ -18,6 +18,14 @@ app.use(cors());
 app.use(express.json());
 app.use(logger);
 
+const adminReady = seedAdmin();
+
+// Ensure default Admin exists before handling serverless requests
+app.use(async (req, res, next) => {
+  await adminReady;
+  next();
+});
+
 // 2. Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/orders', orderRoutes);
@@ -51,9 +59,13 @@ async function seedAdmin() {
   }
 }
 
-seedAdmin().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+if (require.main === module) {
+  adminReady.then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
   });
-});
+}
+
+module.exports = app;
 
