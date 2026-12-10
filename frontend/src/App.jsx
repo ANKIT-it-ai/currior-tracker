@@ -1,4 +1,4 @@
-import { Component, useEffect, useState } from 'react';
+import { Component, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
@@ -41,7 +41,7 @@ class ErrorBoundary extends Component {
 
 function getStoredUser() {
   try {
-    const raw = localStorage.getItem('user');
+    const raw = sessionStorage.getItem('user');
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -52,19 +52,9 @@ function App() {
   const [user, setUser] = useState(getStoredUser);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const syncAuth = (e) => {
-      if (e.key === 'user' || e.key === 'token' || e.key === null) {
-        setUser(getStoredUser());
-      }
-    };
-    window.addEventListener('storage', syncAuth);
-    return () => window.removeEventListener('storage', syncAuth);
-  }, []);
-
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('user');
     setUser(null);
     navigate('/login');
   };

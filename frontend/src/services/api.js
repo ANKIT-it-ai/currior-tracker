@@ -7,9 +7,9 @@ const api = axios.create({
     (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 });
 
-// Automatically attach JWT token from localStorage to every request
+// Automatically attach JWT token from sessionStorage (per-tab) to every request
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = sessionStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

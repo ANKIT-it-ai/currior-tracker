@@ -15,8 +15,8 @@ function Login({ onLogin }) {
     setLoading(true);
     try {
       const { data } = await api.post('/auth/login', { email, password });
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      sessionStorage.setItem('token', data.token);
+      sessionStorage.setItem('user', JSON.stringify(data.user));
       onLogin(data.user);
       navigate(data.user.role === 'Admin' ? '/admin' : '/dashboard');
     } catch (err) {

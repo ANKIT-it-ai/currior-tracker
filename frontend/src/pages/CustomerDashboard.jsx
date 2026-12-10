@@ -12,7 +12,7 @@ const EMPTY_FORM = {
 
 function getCustomerCacheKey() {
   try {
-    const u = JSON.parse(localStorage.getItem('user') || 'null');
+    const u = JSON.parse(sessionStorage.getItem('user') || 'null');
     return u?.id ? `customer_orders_cache_${u.id}` : 'customer_orders_cache';
   } catch {
     return 'customer_orders_cache';
@@ -54,6 +54,7 @@ function CustomerDashboard() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cancellingId, setCancellingId] = useState(null);
 
   const fetchOrders = async () => {
     try {
@@ -112,14 +113,18 @@ function CustomerDashboard() {
   };
 
   const handleCancelOrder = async (id) => {
+    if (cancellingId === id) return;
     setError('');
     setSuccess('');
+    setCancellingId(id);
     try {
       const { data } = await api.delete(`/orders/${id}`);
       setSuccess(data.message || 'Order cancelled successfully');
       await fetchOrders();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to cancel order');
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -243,9 +248,10 @@ function CustomerDashboard() {
                     <button
                       type="button"
                       className="btn-danger"
+                      disabled={cancellingId === order.id}
                       onClick={() => handleCancelOrder(order.id)}
                     >
-                      Cancel Order
+                      {cancellingId === order.id ? 'Cancelling...' : 'Cancel Order'}
                     </button>
                   </>
                 )}

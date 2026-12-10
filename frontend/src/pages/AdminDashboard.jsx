@@ -51,6 +51,7 @@ function AdminDashboard() {
   const [totalOrders, setTotalOrders] = useState(() => readCachedOrders().length);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [advancingId, setAdvancingId] = useState(null);
 
   const loadData = async () => {
     setError('');
@@ -74,14 +75,18 @@ function AdminDashboard() {
   }, []);
 
   const handleAdvanceStage = async (orderId) => {
+    if (advancingId === orderId) return;
     setError('');
     setSuccess('');
+    setAdvancingId(orderId);
     try {
       const { data } = await api.patch(`/admin/orders/${orderId}/status`, {});
       setSuccess(data.message || 'Order stage updated');
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Could not update stage');
+    } finally {
+      setAdvancingId(null);
     }
   };
 
@@ -145,8 +150,12 @@ function AdminDashboard() {
 
               {order.status !== 'Delivered' && order.status !== 'Cancelled' && (
                 <div className="btn-row">
-                  <button type="button" onClick={() => handleAdvanceStage(order.id)}>
-                    Advance to Next Stage
+                  <button
+                    type="button"
+                    disabled={advancingId === order.id}
+                    onClick={() => handleAdvanceStage(order.id)}
+                  >
+                    {advancingId === order.id ? 'Updating...' : 'Advance to Next Stage'}
                   </button>
                 </div>
               )}
