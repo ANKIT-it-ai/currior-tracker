@@ -3,6 +3,17 @@ import api from '../services/api';
 
 const STAGES = ['Placed', 'Picked Up', 'In Transit', 'Out for Delivery', 'Delivered', 'Cancelled'];
 const ADMIN_CACHE_KEY = 'admin_orders_cache';
+const ADMIN_DONE_KEY = 'admin_done_order_ids';
+
+function readDoneIds() {
+  try {
+    const raw = localStorage.getItem(ADMIN_DONE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function readCachedOrders() {
   try {
@@ -52,6 +63,8 @@ function AdminDashboard() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [advancingId, setAdvancingId] = useState(null);
+  const [doneIds, setDoneIds] = useState(() => readDoneIds());
+  const [showDoneDialog, setShowDoneDialog] = useState(false);
 
   const loadData = async () => {
     setError('');
@@ -90,6 +103,30 @@ function AdminDashboard() {
     }
   };
 
+  const handleMarkDone = (orderId) => {
+    setDoneIds((prev) => {
+      if (prev.includes(orderId)) return prev;
+      const next = [...prev, orderId];
+      try {
+        localStorage.setItem(ADMIN_DONE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleRestoreOrder = (orderId) => {
+    setDoneIds((prev) => {
+      const next = prev.filter((id) => id !== orderId);
+      try {
+        localStorage.setItem(ADMIN_DONE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const activeOrders = orders.filter((o) => !doneIds.includes(o.id));
+  const doneOrders = orders.filter((o) => doneIds.includes(o.id));
+
   return (
     <div className="container">
       <h2>Admin Dashboard</h2>
@@ -110,16 +147,21 @@ function AdminDashboard() {
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <h3 style={{ margin: 0 }}>All Orders</h3>
-        <button type="button" className="btn-outline" onClick={loadData}>
-          Refresh
-        </button>
+        <h3 style={{ margin: 0 }}>All Orders ({activeOrders.length})</h3>
+        <div className="btn-row" style={{ marginTop: 0 }}>
+          <button type="button" className="btn-secondary" onClick={() => setShowDoneDialog(true)}>
+            Done Orders ({doneOrders.length})
+          </button>
+          <button type="button" className="btn-outline" onClick={loadData}>
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {orders.length === 0 ? (
-        <p>No orders in the system yet.</p>
+      {activeOrders.length === 0 ? (
+        <p>No active orders in All Orders.</p>
       ) : (
-        orders
+        activeOrders
           .slice()
           .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
           .map((order) => (
@@ -148,8 +190,8 @@ function AdminDashboard() {
                 <strong>Weight:</strong> {order.parcelWeight} kg
               </p>
 
-              {order.status !== 'Delivered' && order.status !== 'Cancelled' && (
-                <div className="btn-row">
+              <div className="btn-row">
+                {order.status !== 'Delivered' && order.status !== 'Cancelled' && (
                   <button
                     type="button"
                     disabled={advancingId === order.id}
@@ -157,10 +199,70 @@ function AdminDashboard() {
                   >
                     {advancingId === order.id ? 'Updating...' : 'Advance to Next Stage'}
                   </button>
-                </div>
-              )}
+                )}
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => handleMarkDone(order.id)}
+                >
+                  Done
+                </button>
+              </div>
             </div>
           ))
+      )}
+
+      {showDoneDialog && (
+        <div className="modal-backdrop" onClick={() => setShowDoneDialog(false)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 style={{ margin: 0 }}>Done Orders ({doneOrders.length})</h3>
+              <button type="button" className="btn-outline" onClick={() => setShowDoneDialog(false)}>
+                Close
+              </button>
+            </div>
+            {doneOrders.length === 0 ? (
+              <p>No orders marked as done yet.</p>
+            ) : (
+              doneOrders.map((order) => (
+                <div key={order.id} className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong>
+                      Order #{order.id} — {order.customerName}
+                    </strong>
+                    <span
+                      className={`status-badge ${
+                        order.status === 'Cancelled'
+                          ? 'cancelled'
+                          : order.status === 'Delivered'
+                          ? 'delivered'
+                          : ''
+                      }`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+                  <p style={{ margin: '8px 0 4px' }}>
+                    <strong>Route:</strong> {order.pickupAddress} → {order.deliveryAddress}
+                  </p>
+                  <p style={{ margin: '4px 0' }}>
+                    <strong>Receiver:</strong> {order.receiverName} ({order.receiverPhone}) |{' '}
+                    <strong>Weight:</strong> {order.parcelWeight} kg
+                  </p>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => handleRestoreOrder(order.id)}
+                    >
+                      Move Back to All Orders
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
