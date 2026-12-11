@@ -128,7 +128,8 @@ function AdminDashboard() {
   const doneOrders = orders.filter((o) => doneIds.includes(o.id));
 
   return (
-    <div className="container">
+    <>
+      <div className="container">
       <h2>Admin Dashboard</h2>
       {error && <div className="error">{error}</div>}
       {success && <div className="success">{success}</div>}
@@ -211,6 +212,7 @@ function AdminDashboard() {
             </div>
           ))
       )}
+      </div>
 
       {showDoneDialog && (
         <div className="modal-backdrop" onClick={() => setShowDoneDialog(false)}>
@@ -218,7 +220,7 @@ function AdminDashboard() {
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>Done Orders ({doneOrders.length})</h3>
               <button type="button" className="btn-outline" onClick={() => setShowDoneDialog(false)}>
-                Close
+                Go Back
               </button>
             </div>
             {doneOrders.length === 0 ? (
@@ -261,10 +263,15 @@ function AdminDashboard() {
                 </div>
               ))
             )}
+            <div className="btn-row" style={{ marginTop: '14px' }}>
+              <button type="button" onClick={() => setShowDoneDialog(false)}>
+                Go Back
+              </button>
+            </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
