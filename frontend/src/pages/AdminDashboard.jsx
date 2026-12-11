@@ -4,10 +4,11 @@ import api from '../services/api';
 const STAGES = ['Placed', 'Picked Up', 'In Transit', 'Out for Delivery', 'Delivered', 'Cancelled'];
 const ADMIN_CACHE_KEY = 'admin_orders_cache';
 const ADMIN_DONE_KEY = 'admin_done_order_ids';
+const ADMIN_HIDDEN_KEY = 'admin_hidden_order_ids';
 
-function readDoneIds() {
+function readIdList(key) {
   try {
-    const raw = localStorage.getItem(ADMIN_DONE_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -57,13 +58,12 @@ function computeStats(orderList) {
 }
 
 function AdminDashboard() {
+  const [hiddenIds, setHiddenIds] = useState(() => readIdList(ADMIN_HIDDEN_KEY));
   const [orders, setOrders] = useState(() => readCachedOrders());
-  const [stats, setStats] = useState(() => computeStats(readCachedOrders()));
-  const [totalOrders, setTotalOrders] = useState(() => readCachedOrders().length);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [advancingId, setAdvancingId] = useState(null);
-  const [doneIds, setDoneIds] = useState(() => readDoneIds());
+  const [doneIds, setDoneIds] = useState(() => readIdList(ADMIN_DONE_KEY));
   const [showDoneDialog, setShowDoneDialog] = useState(false);
 
   const loadData = async () => {
@@ -76,8 +76,6 @@ function AdminDashboard() {
         localStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(merged));
       } catch {}
       setOrders(merged);
-      setStats(computeStats(merged));
-      setTotalOrders(merged.length);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load admin data');
     }
@@ -124,8 +122,26 @@ function AdminDashboard() {
     });
   };
 
-  const activeOrders = orders.filter((o) => !doneIds.includes(o.id));
-  const doneOrders = orders.filter((o) => doneIds.includes(o.id));
+  const handleClearHistory = () => {
+    const idsToHide = orders.map((o) => o.id);
+    if (idsToHide.length === 0) return;
+    setHiddenIds((prev) => {
+      const next = Array.from(new Set([...prev, ...idsToHide]));
+      try {
+        localStorage.setItem(ADMIN_HIDDEN_KEY, JSON.stringify(next));
+        localStorage.removeItem(ADMIN_CACHE_KEY);
+      } catch {}
+      return next;
+    });
+    setOrders([]);
+    setSuccess('Order history cleared from display (backend data unchanged).');
+  };
+
+  const visibleOrders = orders.filter((o) => !hiddenIds.includes(o.id));
+  const stats = computeStats(visibleOrders);
+  const totalOrders = visibleOrders.length;
+  const activeOrders = visibleOrders.filter((o) => !doneIds.includes(o.id));
+  const doneOrders = visibleOrders.filter((o) => doneIds.includes(o.id));
 
   return (
     <>
@@ -147,11 +163,19 @@ function AdminDashboard() {
         ))}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0 }}>All Orders ({activeOrders.length})</h3>
         <div className="btn-row" style={{ marginTop: 0 }}>
           <button type="button" className="btn-secondary" onClick={() => setShowDoneDialog(true)}>
             Done Orders ({doneOrders.length})
+          </button>
+          <button
+            type="button"
+            className="btn-danger"
+            disabled={visibleOrders.length === 0}
+            onClick={handleClearHistory}
+          >
+            Clear Order History
           </button>
           <button type="button" className="btn-outline" onClick={loadData}>
             Refresh

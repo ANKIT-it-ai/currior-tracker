@@ -19,6 +19,25 @@ function getCustomerCacheKey() {
   }
 }
 
+function getCustomerHiddenKey() {
+  try {
+    const u = JSON.parse(sessionStorage.getItem('user') || 'null');
+    return u?.id ? `customer_hidden_order_ids_${u.id}` : 'customer_hidden_order_ids';
+  } catch {
+    return 'customer_hidden_order_ids';
+  }
+}
+
+function readHiddenIds() {
+  try {
+    const raw = localStorage.getItem(getCustomerHiddenKey());
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function readCachedOrders() {
   try {
     const raw = localStorage.getItem(getCustomerCacheKey());
@@ -49,6 +68,7 @@ function mergeOrders(cached, fetched) {
 
 function CustomerDashboard() {
   const [orders, setOrders] = useState(() => readCachedOrders());
+  const [hiddenIds, setHiddenIds] = useState(() => readHiddenIds());
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
@@ -128,6 +148,23 @@ function CustomerDashboard() {
     }
   };
 
+  const handleClearHistory = () => {
+    const idsToHide = orders.map((o) => o.id);
+    if (idsToHide.length === 0) return;
+    setHiddenIds((prev) => {
+      const next = Array.from(new Set([...prev, ...idsToHide]));
+      try {
+        localStorage.setItem(getCustomerHiddenKey(), JSON.stringify(next));
+        localStorage.removeItem(getCustomerCacheKey());
+      } catch {}
+      return next;
+    });
+    setOrders([]);
+    setSuccess('Order history cleared from display (backend data unchanged).');
+  };
+
+  const visibleOrders = orders.filter((o) => !hiddenIds.includes(o.id));
+
   return (
     <div className="container">
       <h2>{editingId ? `Edit Order #${editingId}` : 'Place a New Courier Order'}</h2>
@@ -204,11 +241,21 @@ function CustomerDashboard() {
 
       <hr style={{ margin: '28px 0', border: 'none', borderTop: '1px solid #ddd6fe' }} />
 
-      <h3>My Orders ({orders.length})</h3>
-      {orders.length === 0 ? (
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+        <h3 style={{ margin: 0 }}>My Orders ({visibleOrders.length})</h3>
+        <button
+          type="button"
+          className="btn-danger"
+          disabled={visibleOrders.length === 0}
+          onClick={handleClearHistory}
+        >
+          Clear Order History
+        </button>
+      </div>
+      {visibleOrders.length === 0 ? (
         <p>No orders yet. Place your first parcel order above!</p>
       ) : (
-        orders
+        visibleOrders
           .slice()
           .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
           .map((order) => (
